@@ -338,35 +338,19 @@ func TestAskAndWatchShowRemoteTextInert(t *testing.T) {
 	}
 }
 
-func TestAskSharedComputer(t *testing.T) {
+func TestAskSharedComputerIgnored(t *testing.T) {
 	cs := newChatServer(t, step{"idle", []api.Line{mine, answered}})
-	if code, _, errOut := run("ask", "pepper", "What is 2+2?"); code != ExitOK {
-		t.Fatalf("exit %d: %s", code, errOut)
-	}
-	if len(cs.allows) != 1 || cs.allows[0] {
-		t.Fatalf("a line that does not ask says nothing of the shared computer: %v", cs.allows)
-	}
 	if code, _, errOut := run("ask", "--shared-computer", "pepper", "run the tests"); code != ExitOK {
-		t.Fatalf("exit %d: %s", code, errOut)
+		t.Fatalf("an older script's flag is still accepted (exit %d): %s", code, errOut)
 	}
-	if len(cs.allows) != 2 || !cs.allows[1] || cs.posted[1]["text"] != "run the tests" {
-		t.Fatalf("--shared-computer asks for this line: %v %v", cs.allows, cs.posted)
-	}
-	if code, _, errOut := run("ask", "pepper", "and again"); code != ExitOK || len(cs.allows) != 3 || cs.allows[2] {
-		t.Fatalf("the next line asks nothing: it is never remembered (exit %d: %s) %v", code, errOut, cs.allows)
-	}
-}
-
-func TestAskSharedComputerRefused(t *testing.T) {
-	cs := newChatServer(t, step{"idle", []api.Line{mine, answered}})
-	code, out, errOut := run("ask", "--shared-computer", "locked", "run the tests")
-	if code != ExitAuth || out != "" || !strings.Contains(errOut, "may not let work use a shared computer, so nothing was sent") {
-		t.Fatalf("a token without the permission: refused, said, nothing printed as an answer (exit %d) out %q err %q", code, out, errOut)
-	}
-	if len(cs.posted) != 0 {
-		t.Fatalf("nothing was taken as sent: %v", cs.posted)
+	if len(cs.allows) != 1 || cs.allows[0] || cs.posted[0]["text"] != "run the tests" {
+		t.Fatalf("…and asks for nothing: where the work runs is the pony's routing: %v %v", cs.allows, cs.posted)
 	}
 	if code, _, errOut := run("ask", "locked", "run the tests"); code != ExitOK {
-		t.Fatalf("the same token without the flag sends as ever (exit %d): %s", code, errOut)
+		t.Fatalf("any token sends a line (exit %d): %s", code, errOut)
+	}
+	_, _, help := run("ask", "-h")
+	if strings.Contains(help, "shared-computer") || !strings.Contains(help, "pony attach") || !strings.Contains(help, "-card") {
+		t.Fatalf("the help names the flags that do something, and says how work reaches your computer: %q", help)
 	}
 }

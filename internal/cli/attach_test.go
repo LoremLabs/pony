@@ -16,8 +16,11 @@ import (
 // site, and what pony handed to it.
 func attachWith(t *testing.T, path string, takesSite bool) *[]string {
 	t.Helper()
-	oldLook, oldTakes, oldHand, oldEnv := lookTxco, txcoTakesSite, handTo, getenv
-	t.Cleanup(func() { lookTxco, txcoTakesSite, handTo, getenv = oldLook, oldTakes, oldHand, oldEnv })
+	oldLook, oldTakes, oldKnows, oldHand, oldEnv := lookTxco, txcoTakesSite, txcoKnows, handTo, getenv
+	t.Cleanup(func() {
+		lookTxco, txcoTakesSite, txcoKnows, handTo, getenv = oldLook, oldTakes, oldKnows, oldHand, oldEnv
+	})
+	txcoKnows = func(_, _, _ string) bool { return takesSite }
 	lookTxco = func() (string, error) {
 		if path == "" {
 			return "", exec.ErrNotFound
@@ -123,5 +126,40 @@ func TestTxcoTakesSite(t *testing.T) {
 	}
 	if txcoTakesSite(filepath.Join(dir, "missing")) {
 		t.Error("no program was taken")
+	}
+}
+
+func TestAttachForeground(t *testing.T) {
+	got := attachWith(t, "/opt/bin/txco", true)
+	run("attach", "-f", "sc.test")
+	if strings.Join(*got, " ") != "/opt/bin/txco txco attach --foreground "+api.DefaultServer+"?pony=sc.test" {
+		t.Errorf("handed %q", *got)
+	}
+	run("attach", "--foreground", "sc.test")
+	if len(*got) != 5 || (*got)[3] != "--foreground" {
+		t.Errorf("handed %q", *got)
+	}
+	run("attach", "sc.test")
+	if len(*got) != 4 {
+		t.Errorf("no -f: handed %q", *got)
+	}
+}
+
+func TestDetach(t *testing.T) {
+	got := attachWith(t, "/opt/bin/txco", true)
+	if code, _, stderr := run("detach", "sc.test"); code != ExitOK || strings.Join(*got, " ") != "/opt/bin/txco txco detach sc.test" {
+		t.Errorf("code %d, handed %q: %s", code, *got, stderr)
+	}
+	run("detach")
+	if strings.Join(*got, " ") != "/opt/bin/txco txco detach" {
+		t.Errorf("handed %q", *got)
+	}
+	run("detach", "--all")
+	if strings.Join(*got, " ") != "/opt/bin/txco txco detach --all" {
+		t.Errorf("handed %q", *got)
+	}
+	attachWith(t, "/opt/bin/txco", false)
+	if code, _, stderr := run("detach", "sc.test"); code != ExitError || !strings.Contains(stderr, "too old to detach") {
+		t.Errorf("an older txco: code %d: %s", code, stderr)
 	}
 }

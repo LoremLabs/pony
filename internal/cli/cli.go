@@ -54,6 +54,7 @@ func init() {
 		{"status", "Show what one pony is doing", runStatus},
 		{"log", "Show what your ponies have been doing; -f follows it", runLog},
 		{"attach", "Share this computer with a pony, in this folder", runAttach},
+		{"detach", "Stop sharing this computer", runDetach},
 		{"version", "Print the version of pony", runVersion},
 		{"help", "Show help for pony or one of its commands", runHelp},
 	}
